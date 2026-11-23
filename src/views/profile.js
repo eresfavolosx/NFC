@@ -14,6 +14,11 @@ export function renderProfile() {
     const isPro = store.isPremium();
     const is2FAEnabled = store.is2FAEnabled;
     const security2FA = store.security2FA;
+    const trustedDeviceInfo = is2FAEnabled ? store.getTrusted2FADeviceInfo() : null;
+    const isDeviceTrusted = Boolean(trustedDeviceInfo);
+    const trustedDate = trustedDeviceInfo?.trustedAt
+        ? new Date(trustedDeviceInfo.trustedAt).toLocaleDateString()
+        : null;
     const remainingBackupCount = Array.isArray(security2FA?.backupCodes)
         ? security2FA.backupCodes.length
         : 0;
@@ -68,13 +73,33 @@ export function renderProfile() {
                                 ${is2FAEnabled ? `${remainingBackupCount} backup codes left` : 'Recommended for Google accounts'}
                             </span>
                         </div>
-                        <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45; margin-bottom: 1rem;">
+                        <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45; margin-bottom: ${is2FAEnabled ? '0.65rem' : '1rem'};">
                             ${is2FAEnabled
                                 ? 'Your Google account is protected with free RFC 6238 TOTP (Google Authenticator, Apple Passwords, Authy, 1Password).'
                                 : 'Add free 2FA to your Google account with zero SMS fees. A 6-digit authenticator code will be required when signing in.'}
                         </p>
+                        ${is2FAEnabled ? `
+                            <p style="font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 0.85rem;">
+                                <strong>This Device:</strong>
+                                ${isDeviceTrusted
+                                    ? `Trusted${trustedDate ? ` (since ${escapeHTML(trustedDate)})` : ''} — 2FA skipped on sign-in`
+                                    : 'Not Trusted (will prompt on next sign-in)'}
+                            </p>
+                        ` : ''}
                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                             ${is2FAEnabled ? `
+                                ${isDeviceTrusted ? `
+                                    <button type="button" class="btn btn-secondary btn-sm" id="profile-untrust-2fa-btn">
+                                        Remove Trust for This Device
+                                    </button>
+                                ` : `
+                                    <button type="button" class="btn btn-secondary btn-sm" id="profile-trust-2fa-btn">
+                                        Trust This Device
+                                    </button>
+                                `}
+                                <button type="button" class="btn btn-secondary btn-sm" id="profile-revoke-2fa-btn">
+                                    Revoke All Trusted Devices
+                                </button>
                                 <button type="button" class="btn btn-secondary btn-sm" id="profile-reconfigure-2fa-btn">
                                     🔄 Re-enable / New Key
                                 </button>
@@ -211,6 +236,26 @@ export function renderProfile() {
 
     container.querySelector('#profile-enable-2fa-btn')?.addEventListener('click', () => {
         open2FASetupModal(() => renderProfile());
+    });
+
+    container.querySelector('#profile-trust-2fa-btn')?.addEventListener('click', () => {
+        if (store.trustCurrentDevice()) {
+            showToast('This device is now trusted — 2FA won\'t be asked here.', 'success');
+            renderProfile();
+        }
+    });
+
+    container.querySelector('#profile-untrust-2fa-btn')?.addEventListener('click', () => {
+        store.clearTrustedDevice();
+        showToast('Removed device trust. You will be asked for 2FA next sign-in.', 'info');
+        renderProfile();
+    });
+
+    container.querySelector('#profile-revoke-2fa-btn')?.addEventListener('click', () => {
+        if (store.revokeAllTrustedDevices()) {
+            showToast('All trusted devices have been revoked.', 'info');
+            renderProfile();
+        }
     });
 
     container.querySelector('#profile-reconfigure-2fa-btn')?.addEventListener('click', () => {

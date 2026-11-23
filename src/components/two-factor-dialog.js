@@ -23,11 +23,26 @@ function open2FAVerificationModal({
     cancelLabel = 'Cancel',
     dismissible = true,
     warningBanner = '',
+    showTrustDeviceOption = false,
     onVerified,
     onCancel = null,
 }) {
     let isBackupMode = false;
+    let trustDevice = true;
     let timer = null;
+
+    const renderTrustOption = () => {
+        if (!showTrustDeviceOption) return '';
+        return `
+            <div class="trust-device-box">
+                <div class="trust-device-row">
+                    <input type="checkbox" class="trust-device-checkbox" id="nfcTrustDeviceCheckbox" name="trustDevice" ${trustDevice ? 'checked' : ''} aria-describedby="nfcTrustDeviceHelp">
+                    <label class="trust-device-label" for="nfcTrustDeviceCheckbox"><span>Don't ask for 2FA again on this device</span></label>
+                </div>
+                <p class="trust-device-help" id="nfcTrustDeviceHelp">Saves a hashed trust token in this browser so you can sign back in without entering 2FA again. You can revoke device trust anytime in Settings or Profile.</p>
+            </div>
+        `;
+    };
 
     const renderBody = () => {
         const sec = getTotpSecondsRemaining();
@@ -40,9 +55,11 @@ function open2FAVerificationModal({
                 <p style="margin: 0; font-size: 0.85rem; opacity: 0.7;">Enter one of your 8-character single-use recovery codes.</p>
             </div>
             <div class="form-group">
-                <input class="form-input" id="nfc2faInput" type="text" placeholder="e.g. ABCD-1234" autofocus style="text-align: center; font-family: monospace; font-size: 1.2rem; letter-spacing: 0.15em; text-transform: uppercase;">
+                <label class="form-label" for="nfc2faInput">Recovery Code</label>
+                <input class="form-input" id="nfc2faInput" name="totpCode" type="text" placeholder="e.g. ABCD-1234" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" autofocus style="text-align: center; font-family: monospace; font-size: 1.2rem; letter-spacing: 0.15em; text-transform: uppercase;">
             </div>
-            <div id="nfc2faError" style="color: #ef4444; font-size: 0.82rem; margin-top: 8px; text-align: center; display: none;"></div>
+            ${renderTrustOption()}
+            <div id="nfc2faError" style="color: #ef4444; font-size: 0.82rem; margin-top: 8px; text-align: center; display: none;" role="alert"></div>
             <div style="text-align: center; margin-top: 1rem;">
                 <button type="button" id="toggle2faModeBtn" class="btn-ghost" style="font-size: 0.8rem; text-decoration: underline;">Use 6-digit Authenticator code</button>
             </div>
@@ -58,12 +75,13 @@ function open2FAVerificationModal({
         </div>
         <div class="form-group">
             <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 6px; opacity: 0.8;">
-                <span>6-Digit Code</span>
+                <label for="nfc2faInput">6-Digit Code</label>
                 <span id="totpCountdown" style="font-family: monospace; color: var(--color-primary, #10b981);">Refreshes in ${sec}s</span>
             </div>
-            <input class="form-input" id="nfc2faInput" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autofocus style="text-align: center; font-family: monospace; font-size: 1.4rem; letter-spacing: 0.35em;">
+            <input class="form-input" id="nfc2faInput" name="totpCode" type="text" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="6" placeholder="000000" autofocus style="text-align: center; font-family: monospace; font-size: 1.4rem; letter-spacing: 0.35em;">
         </div>
-        <div id="nfc2faError" style="color: #ef4444; font-size: 0.82rem; margin-top: 8px; text-align: center; display: none;"></div>
+        ${renderTrustOption()}
+        <div id="nfc2faError" style="color: #ef4444; font-size: 0.82rem; margin-top: 8px; text-align: center; display: none;" role="alert"></div>
         <div style="text-align: center; margin-top: 1rem;">
             <button type="button" id="toggle2faModeBtn" class="btn-ghost" style="font-size: 0.8rem; text-decoration: underline;">Lost phone? Use an emergency backup code</button>
         </div>
@@ -71,6 +89,10 @@ function open2FAVerificationModal({
     };
 
     const attachEvents = () => {
+        const trustCheckbox = document.getElementById('nfcTrustDeviceCheckbox');
+        trustCheckbox?.addEventListener('change', (e) => {
+            trustDevice = Boolean(e.target?.checked);
+        });
         const toggleBtn = document.getElementById('toggle2faModeBtn');
         toggleBtn?.addEventListener('click', () => {
             isBackupMode = !isBackupMode;
@@ -116,7 +138,7 @@ function open2FAVerificationModal({
                     return;
                 }
                 closeModal(true);
-                if (onVerified) onVerified();
+                if (onVerified) onVerified({ trustDevice });
                 return;
             }
 
@@ -133,7 +155,7 @@ function open2FAVerificationModal({
             }
 
             closeModal(true);
-            if (onVerified) onVerified();
+            if (onVerified) onVerified({ trustDevice });
         }
     });
 
@@ -158,8 +180,12 @@ export function prompt2FALogin(onSuccess, onCancel) {
         submitLabel: 'Verify & Enter',
         cancelLabel: 'Sign Out',
         dismissible: false,
-        onVerified: () => {
+        showTrustDeviceOption: true,
+        onVerified: ({ trustDevice } = {}) => {
             store.markSession2FAVerified();
+            if (trustDevice) {
+                store.trustCurrentDevice();
+            }
             if (onSuccess) onSuccess();
         },
         onCancel
@@ -229,9 +255,17 @@ export async function open2FASetupModal(onActivated, { skipCurrentVerification =
         </div>
 
         <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label" style="font-size: 0.82rem; font-weight: 600;">Enter the 6-digit confirmation code from your app:</label>
-            <input class="form-input" id="setupVerifyCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autofocus style="text-align: center; font-family: monospace; font-size: 1.3rem; letter-spacing: 0.3em;">
-            <div id="setupErrorMsg" style="color: #ef4444; font-size: 0.8rem; margin-top: 6px; display: none;"></div>
+            <label class="form-label" for="setupVerifyCodeInput" style="font-size: 0.82rem; font-weight: 600;">Enter the 6-digit confirmation code from your app:</label>
+            <input class="form-input" id="setupVerifyCodeInput" name="totpCode" type="text" inputmode="numeric" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="6" placeholder="000000" autofocus style="text-align: center; font-family: monospace; font-size: 1.3rem; letter-spacing: 0.3em;">
+            <div id="setupErrorMsg" style="color: #ef4444; font-size: 0.8rem; margin-top: 6px; display: none;" role="alert"></div>
+        </div>
+
+        <div class="trust-device-box" style="margin-top: 0;">
+            <div class="trust-device-row">
+                <input type="checkbox" class="trust-device-checkbox" id="setupTrustDeviceCheckbox" name="trustDevice" checked aria-describedby="setupTrustDeviceHelp">
+                <label class="trust-device-label" for="setupTrustDeviceCheckbox"><span>Don't ask for 2FA again on this device</span></label>
+            </div>
+            <p class="trust-device-help" id="setupTrustDeviceHelp">Skip the 2FA code prompt on future sign-ins from this browser. Other devices still require 2FA.</p>
         </div>
     </div>
     `;
@@ -244,6 +278,7 @@ export async function open2FASetupModal(onActivated, { skipCurrentVerification =
         onSubmit: async (e) => {
             e?.preventDefault();
             const input = document.getElementById('setupVerifyCodeInput')?.value || '';
+            const trustDevice = Boolean(document.getElementById('setupTrustDeviceCheckbox')?.checked);
             const cleanCode = input.replace(/\D/g, '').slice(0, 6);
             const errEl = document.getElementById('setupErrorMsg');
 
@@ -258,7 +293,7 @@ export async function open2FASetupModal(onActivated, { skipCurrentVerification =
                 return;
             }
 
-            store.enable2FA(secret, backupCodes);
+            store.enable2FA(secret, backupCodes, { trustDevice });
             closeModal();
             showToast('Two-Factor Authentication is now enabled!', 'success');
             if (onActivated) onActivated();

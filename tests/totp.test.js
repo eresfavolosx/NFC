@@ -6,7 +6,13 @@ import {
   verifyTotpCode,
   generateBackupCodes,
   verifyAndConsumeBackupCode,
-  buildOtpAuthUri
+  buildOtpAuthUri,
+  compute2FATrustFingerprint,
+  getTrusted2FADeviceInfo,
+  isTrusted2FADevice,
+  trustCurrent2FADevice,
+  clearTrusted2FADevice,
+  is2FAVerified
 } from '../src/utils/totp.js';
 
 const RFC6238_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // Base32("12345678901234567890")
@@ -85,5 +91,59 @@ test('TOTP Engine (RFC 6238)', async (t) => {
     const fallbackUri = buildOtpAuthUri(RFC6238_SECRET, null, null);
     assert.ok(fallbackUri.startsWith('otpauth://totp/Tocaito:user?'));
     assert.ok(fallbackUri.includes('issuer=Tocaito'));
+  });
+
+  await t.test('per-device 2FA trust fingerprint binds uid + secret + enabledAt without storing secret', () => {
+    const createMemStorage = () => {
+      const map = new Map();
+      return {
+        getItem: (k) => map.get(k) ?? null,
+        setItem: (k, v) => map.set(k, String(v)),
+        removeItem: (k) => map.delete(k),
+        get length() { return map.size; },
+        key: (i) => Array.from(map.keys())[i] ?? null,
+        _dump: () => Array.from(map.entries())
+      };
+    };
+
+    const localMock = createMemStorage();
+    const sessionMock = createMemStorage();
+    const sec1 = {
+      enabled: true,
+      secret: RFC6238_SECRET,
+      enabledAt: '2026-11-23T00:00:00.000Z'
+    };
+
+    assert.strictEqual(compute2FATrustFingerprint('', sec1), null);
+    assert.strictEqual(compute2FATrustFingerprint('uid-1', { ...sec1, enabled: false }), null);
+
+    const fp1 = compute2FATrustFingerprint('uid-1', sec1);
+    assert.match(fp1, /^[a-f0-9]{64}$/);
+    assert.notStrictEqual(fp1, compute2FATrustFingerprint('uid-1', { ...sec1, enabledAt: '2026-11-23T00:00:00.001Z' }));
+    assert.notStrictEqual(fp1, compute2FATrustFingerprint('uid-2', sec1));
+
+    assert.strictEqual(trustCurrent2FADevice('uid-1', sec1, localMock), true);
+    assert.strictEqual(trustCurrent2FADevice('uid-2', sec1, localMock), true);
+
+    const dumped = JSON.stringify(localMock._dump());
+    assert.ok(!dumped.includes(RFC6238_SECRET), 'Raw TOTP secret must never be stored in localStorage');
+
+    const info = getTrusted2FADeviceInfo('uid-1', sec1, localMock);
+    assert.ok(info?.trustedAt);
+    assert.strictEqual(isTrusted2FADevice('uid-1', sec1, localMock), true);
+    assert.strictEqual(is2FAVerified('uid-1', sec1, { sessionStorage: sessionMock, localStorage: localMock }), true);
+
+    // Revocation via enabledAt rotation invalidates trust
+    const rotated = { ...sec1, enabledAt: '2026-11-24T00:00:00.000Z' };
+    assert.strictEqual(isTrusted2FADevice('uid-1', rotated, localMock), false);
+    assert.strictEqual(is2FAVerified('uid-1', rotated, { sessionStorage: sessionMock, localStorage: localMock }), false);
+
+    // Clearing uid-1 leaves uid-2 trusted
+    clearTrusted2FADevice('uid-1', localMock);
+    assert.strictEqual(isTrusted2FADevice('uid-1', sec1, localMock), false);
+    assert.strictEqual(isTrusted2FADevice('uid-2', sec1, localMock), true);
+
+    clearTrusted2FADevice(null, localMock);
+    assert.strictEqual(isTrusted2FADevice('uid-2', sec1, localMock), false);
   });
 });

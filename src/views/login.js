@@ -62,7 +62,7 @@ export function renderLogin() {
 
         try {
             if (await store.loginWithGoogle()) {
-                if (store.is2FAEnabled && !store.isSession2FAVerified()) {
+                if (store.is2FAEnabled && !store.is2FAVerified()) {
                     prompt2FALogin(
                         () => {
                             showToast('Welcome back!', 'success');

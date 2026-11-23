@@ -9,7 +9,12 @@ import {
     verifyAndConsumeBackupCode,
     isSession2FAVerified,
     markSession2FAVerified,
-    clearSession2FAVerification
+    clearSession2FAVerification,
+    isTrusted2FADevice,
+    getTrusted2FADeviceInfo,
+    trustCurrent2FADevice,
+    clearTrusted2FADevice,
+    is2FAVerified
 } from './utils/totp.js';
 
 /* ═══════════════════════════════════════════════════════════
@@ -198,21 +203,26 @@ export const store = {
     return Boolean(entry?.enabled && entry?.secret);
   },
 
-  enable2FA(secret, backupCodes) {
+  enable2FA(secret, backupCodes, { trustDevice = false } = {}) {
     const uid = data.settings.user?.id;
     if (!uid) {
       throw new Error('Cannot enable 2FA without an authenticated user.');
     }
+    clearTrusted2FADevice(uid);
     if (!data.settings.security2FA || typeof data.settings.security2FA !== 'object' || Array.isArray(data.settings.security2FA) || 'secret' in data.settings.security2FA) {
       data.settings.security2FA = {};
     }
-    data.settings.security2FA[uid] = {
+    const entry = {
       enabled: true,
       secret,
       backupCodes: Array.isArray(backupCodes) ? [...backupCodes] : [],
       enabledAt: new Date().toISOString()
     };
+    data.settings.security2FA[uid] = entry;
     markSession2FAVerified(uid);
+    if (trustDevice) {
+      trustCurrent2FADevice(uid, entry);
+    }
     this._notify();
   },
 
@@ -222,6 +232,7 @@ export const store = {
       delete data.settings.security2FA[uid];
     }
     clearSession2FAVerification(uid || null);
+    clearTrusted2FADevice(uid || null);
     this._notify();
   },
 
@@ -253,6 +264,50 @@ export const store = {
     const uid = data.settings.user?.id;
     if (!uid) return;
     markSession2FAVerified(uid);
+  },
+
+  is2FAVerified() {
+    const uid = data.settings.user?.id;
+    if (!uid) return false;
+    return is2FAVerified(uid, this.security2FA);
+  },
+
+  isTrusted2FADevice() {
+    const uid = data.settings.user?.id;
+    if (!uid) return false;
+    return isTrusted2FADevice(uid, this.security2FA);
+  },
+
+  getTrusted2FADeviceInfo() {
+    const uid = data.settings.user?.id;
+    if (!uid) return null;
+    return getTrusted2FADeviceInfo(uid, this.security2FA);
+  },
+
+  trustCurrentDevice() {
+    const uid = data.settings.user?.id;
+    if (!uid) return false;
+    return trustCurrent2FADevice(uid, this.security2FA);
+  },
+
+  clearTrustedDevice() {
+    const uid = data.settings.user?.id;
+    if (!uid) return;
+    clearTrusted2FADevice(uid);
+  },
+
+  revokeAllTrustedDevices() {
+    const uid = data.settings.user?.id;
+    const entry = this.security2FA;
+    if (!uid || !entry?.enabled || !entry?.secret) return false;
+    const nowMs = Date.now();
+    const prevMs = Date.parse(entry.enabledAt || '');
+    const nextMs = Number.isFinite(prevMs) && nowMs <= prevMs ? prevMs + 1 : nowMs;
+    entry.enabledAt = new Date(nextMs).toISOString();
+    clearTrusted2FADevice(uid);
+    markSession2FAVerified(uid);
+    this._notify();
+    return true;
   },
 
   get user() { return data.settings.user; },
@@ -699,6 +754,7 @@ export const store = {
   reset() {
     data = structuredClone(defaultData);
     clearSession2FAVerification();
+    clearTrusted2FADevice();
     this._notify();
   },
 };

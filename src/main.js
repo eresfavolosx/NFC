@@ -41,7 +41,7 @@ function verifyAuthAnd2FA(onVerified) {
     navigate('/login');
     return false;
   }
-  if (store.is2FAEnabled && !store.isSession2FAVerified()) {
+  if (store.is2FAEnabled && !store.is2FAVerified()) {
     prompt2FALogin(
       () => onVerified(),
       async () => {
@@ -364,7 +364,7 @@ function openWriteWizard() {
 }
 
 function redirectIfAuthenticated() {
-  if (store.isAuthenticated && (!store.is2FAEnabled || store.isSession2FAVerified())) {
+  if (store.isAuthenticated && (!store.is2FAEnabled || store.is2FAVerified())) {
     const pendingTagId = typeof sessionStorage !== 'undefined'
       ? sessionStorage.getItem('pending_tag_activation')
       : null;

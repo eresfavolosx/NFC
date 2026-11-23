@@ -519,3 +519,115 @@
         animation-delay: 1s;
     }
 }
+
+/* ── Brand-Consistent 2FA Trust Device Checkbox ── */
+.trust-device-box {
+    margin-top: 1rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius-md, 12px);
+    background: var(--bg-glass-light, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--border-color);
+    --trust-checkbox-accent: #c2410c;
+}
+
+:root[data-theme="dark"] .trust-device-box {
+    --trust-checkbox-accent: #ff8c00;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .trust-device-box {
+        --trust-checkbox-accent: #ff8c00;
+    }
+}
+
+@supports (color: light-dark(white, black)) {
+    .trust-device-box {
+        --trust-checkbox-accent: light-dark(#c2410c, #ff8c00);
+    }
+}
+
+.trust-device-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.trust-device-checkbox {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex-shrink: 0;
+    accent-color: var(--trust-checkbox-accent, #c2410c);
+    cursor: pointer;
+}
+
+.trust-device-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    line-height: 1.35;
+}
+
+.trust-device-help {
+    margin: 0.35rem 0 0 1.8rem;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+}
+
+@supports not (accent-color: auto) {
+    input[type="checkbox"].trust-device-checkbox {
+        position: absolute !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
+        width: 1px !important;
+        height: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        white-space: nowrap !important;
+    }
+
+    input[type="checkbox"].trust-device-checkbox + label.trust-device-label {
+        position: relative;
+        padding-inline-start: 1.9rem;
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+    }
+
+    input[type="checkbox"].trust-device-checkbox + label.trust-device-label > span::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 1.15rem;
+        height: 1.15rem;
+        border: 2px solid #767676;
+        background: white;
+        border-radius: 4px;
+        box-sizing: border-box;
+    }
+
+    input[type="checkbox"].trust-device-checkbox:focus-visible + label.trust-device-label > span::before {
+        outline: 2px solid var(--trust-checkbox-accent, #c2410c);
+        outline-offset: 2px;
+    }
+
+    input[type="checkbox"].trust-device-checkbox:checked + label.trust-device-label > span::before {
+        background-color: var(--trust-checkbox-accent, #c2410c);
+        border-color: var(--trust-checkbox-accent, #c2410c);
+    }
+
+    input[type="checkbox"].trust-device-checkbox:checked + label.trust-device-label > span::after {
+        content: "✓";
+        position: absolute;
+        left: 0.22rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: white;
+        font-weight: bold;
+        font-size: 0.85rem;
+    }
+}

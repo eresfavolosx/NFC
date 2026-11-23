@@ -123,6 +123,51 @@ describe('Store & Telemetry Engine', async () => {
         assert.strictEqual(store.analytics.length, 0);
         assert.strictEqual(store.is2FAEnabled, false);
         assert.strictEqual(store.user, null);
+        assert.strictEqual(storage.has('nfc_2fa_trusted_devices_v1'), false);
+    });
+
+    test('should preserve trusted 2FA device across logout and support revokeAllTrustedDevices + disable2FA cleanup', async () => {
+        const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+        store.updateSettings({
+            user: { id: 'uid-trusted', email: 'trusted@example.com' },
+            isAuthenticated: true
+        });
+        store.enable2FA(secret, ['ABCD-1234'], { trustDevice: true });
+
+        assert.strictEqual(store.is2FAEnabled, true);
+        assert.strictEqual(store.isTrusted2FADevice(), true);
+        assert.strictEqual(store.is2FAVerified(), true);
+
+        const rawTrusted = storage.get('nfc_2fa_trusted_devices_v1');
+        assert.ok(rawTrusted && !rawTrusted.includes(secret), 'Trusted device storage must not contain raw secret');
+
+        // Signing out clears session 2FA flag but preserves per-device trust in localStorage
+        await store.logout();
+        assert.strictEqual(store.isAuthenticated, false);
+
+        // Simulate signing back in on the same device
+        store.updateSettings({
+            user: { id: 'uid-trusted', email: 'trusted@example.com' },
+            isAuthenticated: true
+        });
+        assert.strictEqual(store.isSession2FAVerified(), false);
+        assert.strictEqual(store.isTrusted2FADevice(), true);
+        assert.strictEqual(store.is2FAVerified(), true);
+
+        // Revoking all trusted devices keeps TOTP active & current session verified, but removes device trust
+        assert.strictEqual(store.revokeAllTrustedDevices(), true);
+        assert.strictEqual(store.is2FAEnabled, true);
+        assert.strictEqual(store.security2FA.secret, secret);
+        assert.strictEqual(store.isTrusted2FADevice(), false);
+        assert.strictEqual(store.isSession2FAVerified(), true);
+
+        // Re-trust then disable2FA -> clears both session & trusted device
+        assert.strictEqual(store.trustCurrentDevice(), true);
+        assert.strictEqual(store.isTrusted2FADevice(), true);
+        store.disable2FA();
+        assert.strictEqual(store.is2FAEnabled, false);
+        assert.strictEqual(store.isTrusted2FADevice(), false);
+        assert.strictEqual(store.isSession2FAVerified(), false);
     });
 
     test('should neutralize CSV formula injection in exportToCSV()', () => {

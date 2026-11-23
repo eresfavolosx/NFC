@@ -15,6 +15,11 @@ export function renderSettings() {
     const settings = store.settings;
     const is2FAEnabled = store.is2FAEnabled;
     const security2FA = store.security2FA;
+    const trustedDeviceInfo = is2FAEnabled ? store.getTrusted2FADeviceInfo() : null;
+    const isDeviceTrusted = Boolean(trustedDeviceInfo);
+    const trustedDate = trustedDeviceInfo?.trustedAt
+        ? new Date(trustedDeviceInfo.trustedAt).toLocaleDateString()
+        : null;
     const enabledDate = security2FA?.enabledAt
         ? new Date(security2FA.enabledAt).toLocaleDateString()
         : null;
@@ -86,9 +91,21 @@ export function renderSettings() {
           </p>
 
           ${is2FAEnabled ? `
-            <div style="display: flex; flex-wrap: wrap; gap: 1.25rem; margin-bottom: 1.25rem; font-size: 0.9rem; opacity: 0.9;">
+            <div style="display: flex; flex-wrap: wrap; gap: 1.25rem; margin-bottom: 1rem; font-size: 0.9rem; opacity: 0.9;">
               ${enabledDate ? `<div><strong>Activated:</strong> ${escapeHTML(enabledDate)}</div>` : ''}
               <div><strong>Remaining Backup Codes:</strong> ${remainingBackupCount}</div>
+              <div>
+                <strong>This Device:</strong>
+                ${isDeviceTrusted
+                    ? `Trusted${trustedDate ? ` (since ${escapeHTML(trustedDate)})` : ''}`
+                    : 'Not Trusted (will prompt on next sign-in)'}
+              </div>
+            </div>
+            <div class="settings-actions" style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+              ${isDeviceTrusted
+                  ? `<button type="button" class="btn btn-secondary" id="untrust2faDeviceBtn">Remove Trust for This Device</button>`
+                  : `<button type="button" class="btn btn-secondary" id="trust2faDeviceBtn">Trust This Device</button>`}
+              <button type="button" class="btn btn-secondary" id="revokeAll2faDevicesBtn">Revoke All Trusted Devices</button>
             </div>
             <div class="settings-actions" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
               <button type="button" class="btn btn-secondary" id="reconfigure2faBtn">Reconfigure / Re-enable on New Device</button>
@@ -113,11 +130,34 @@ export function renderSettings() {
 function initSettingsEvents() {
     const saveBtn = document.getElementById('saveSettingsBtn');
     const enable2faBtn = document.getElementById('enable2faBtn');
+    const trust2faDeviceBtn = document.getElementById('trust2faDeviceBtn');
+    const untrust2faDeviceBtn = document.getElementById('untrust2faDeviceBtn');
+    const revokeAll2faDevicesBtn = document.getElementById('revokeAll2faDevicesBtn');
     const reconfigure2faBtn = document.getElementById('reconfigure2faBtn');
     const disable2faBtn = document.getElementById('disable2faBtn');
 
     enable2faBtn?.addEventListener('click', () => {
         open2FASetupModal(() => renderSettings());
+    });
+
+    trust2faDeviceBtn?.addEventListener('click', () => {
+        if (store.trustCurrentDevice()) {
+            showToast('This device is now trusted — 2FA won\'t be asked here.', 'success');
+            renderSettings();
+        }
+    });
+
+    untrust2faDeviceBtn?.addEventListener('click', () => {
+        store.clearTrustedDevice();
+        showToast('Removed device trust. You will be asked for 2FA next sign-in.', 'info');
+        renderSettings();
+    });
+
+    revokeAll2faDevicesBtn?.addEventListener('click', () => {
+        if (store.revokeAllTrustedDevices()) {
+            showToast('All trusted devices have been revoked.', 'info');
+            renderSettings();
+        }
     });
 
     reconfigure2faBtn?.addEventListener('click', () => {
