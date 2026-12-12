@@ -19,7 +19,7 @@ Digital interaction is too often trapped behind glass screens and static QR code
 ---
 
 ## ⚙️ The Technology
-- **Cross-Platform Mobile & Web NFC Stack (`Capacitor`, `Firebase`, `Vite`):** Runs from a single **Vite** codebase as both a native iOS/Android mobile app via **Capacitor 8** (`capacitor.config.json`, `ios/`) and an installable Progressive Web App using the browser's **Web NFC API (`NDEFReader`)** backed by **Firebase Hosting & Cloud Firestore** (`firebase.json`).
+- **Platforms** — This checkout includes the iOS Capacitor project and the web app. Web NFC requires a compatible browser and hardware. No native Android project is tracked here.
 - **Co-Built with an Autonomous Coding Agent (`.Jules/` & `verification.py`):** Prototyped and iteratively hardened in collaboration with an autonomous coding agent (`.Jules/bolt.md` for performance, `.Jules/palette.md` for tactile UX & accessibility, and `.Jules/sentinel.md` for XSS/security auditing) alongside an automated **Python + Playwright** verification suite (`verification.py`).
 - **Tactile & Procedural Physics Integration:** Paired on **[novu.works](https://novu.works)** with interactive 60 FPS procedural particle physics, 6DoF spatial card tilt, and binary NDEF/vCard 3.0 payload serialization.
 
@@ -35,6 +35,12 @@ Digital interaction is too often trapped behind glass screens and static QR code
 ```bash
 git clone https://github.com/eresfavolosx/NFC.git
 cd NFC
-npm install
+npm ci
 npm run dev
 ```
+
+## Release verification
+
+Run `npm test` and `npm run build`. This project builds `dist/`. The portfolio repository maintains its own `subdomains/nfc` snapshot. Check the target and compare entry files and service workers before publishing either version.
+
+On a test device, use a disposable tag. Confirm a write, read the same URL back, deny permission and retry. Reload offline after the first successful visit and check that the app recovers when connectivity returns. Verify the Swift package versions in Xcode before distribution.
