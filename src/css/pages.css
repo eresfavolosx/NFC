@@ -314,6 +314,7 @@
 
 .login-page {
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +325,8 @@
     width: 100%;
     max-width: 420px;
     text-align: center;
-    padding: var(--space-2xl);
+    padding: clamp(1.125rem, 6vw, 2.5rem);
+    min-width: 0;
     border-radius: var(--radius-xl);
 }
 
@@ -336,16 +338,14 @@
     font-size: var(--font-size-2xl);
     font-weight: var(--font-weight-bold);
     margin-bottom: var(--space-xs);
-    background: linear-gradient(135deg, var(--color-primary-light), var(--color-secondary));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: var(--text-primary);
 }
 
 .login-subtitle {
     color: var(--text-secondary);
-    margin-bottom: var(--space-xl);
-    font-size: var(--font-size-md);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-wrap: balance;
 }
 
 .login-divider {
@@ -367,11 +367,23 @@
 }
 
 #googleLoginBtn {
+    min-height: 56px;
+    height: auto;
+    white-space: normal;
+    padding: .75rem;
+    line-height: 1.35;
+    font-size: 1rem;
+    font-weight: 600;
     justify-content: center;
     gap: var(--space-md);
     background: white !important;
     color: #333 !important;
     border-color: #ddd !important;
+}
+
+#googleLoginBtn:focus-visible {
+    outline: 3px solid var(--text-primary);
+    outline-offset: 4px;
 }
 
 #googleLoginBtn:hover {
@@ -380,8 +392,9 @@
 }
 
 .login-hint {
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    font-size: .9375rem;
+    text-wrap: balance;
 }
 
 .pin-key.empty {
@@ -392,10 +405,6 @@
     font-size: var(--font-size-lg);
 }
 
-.login-hint {
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-}
 
 /* ══════════════════════════════════
    DASHBOARD
