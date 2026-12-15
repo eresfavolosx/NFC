@@ -30,7 +30,7 @@ export function renderLogin() {
     <div class="login-page">
       <div class="login-card card-glass animate-scale-in">
         <div class="login-logo-wrap" style="text-align: center; margin-bottom: 2rem;">
-          <img src="/logo.png" alt="" style="margin-inline: auto; width: 96px; height: 96px; border-radius: 24px; box-shadow: var(--shadow-xl);">
+          <img src="./logo.png" alt="" style="margin-inline: auto; width: 96px; height: 96px; border-radius: 24px; box-shadow: var(--shadow-xl);">
         </div>
         
         <div style="text-align: center; margin-bottom: 2.5rem;">

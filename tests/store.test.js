@@ -29,7 +29,7 @@ global.window = {
 };
 
 global.document = {
-  addEventListener: () => {},
+  addEventListener: mock.fn(),
   removeEventListener: () => {},
   visibilityState: 'visible'
 };
@@ -185,6 +185,32 @@ describe('Store & Telemetry Engine', async () => {
         assert.ok(link);
         assert.strictEqual(store.stats.totalClicks, 1);
         assert.strictEqual(store.stats.recentActivity[0].type, 'visit');
+    });
+
+    test('backgrounding saves pending changes once, and a clean tab leaves newer data alone', () => {
+        function fire(target, event) {
+            for (const { arguments: [type, fn] } of target.addEventListener.mock.calls) {
+                if (type === event) fn();
+            }
+        }
+        store.createLink({ title: 'Last edit', url: 'https://example.org' });
+        fire(document, 'visibilitychange');
+        assert.equal(localStorage.setItem.mock.callCount(), 0);
+        document.visibilityState = 'hidden';
+        try {
+            fire(document, 'visibilitychange');
+            assert.equal(JSON.parse(storage.get('nfc_tag_manager')).links[0].title, 'Last edit');
+            storage.set('nfc_tag_manager', 'newer value from another tab');
+            fire(window, 'pagehide');
+            fire(window, 'beforeunload');
+            assert.equal(storage.get('nfc_tag_manager'), 'newer value from another tab');
+            assert.equal(localStorage.setItem.mock.callCount(), 1);
+            store.createLink({ title: 'Another edit', url: 'https://example.org/other' });
+            fire(window, 'pagehide');
+            assert.equal(JSON.parse(storage.get('nfc_tag_manager')).links.length, 2);
+        } finally {
+            document.visibilityState = 'visible';
+        }
     });
 
     test('should debounce and coalesce rapid updates to localStorage', async () => {

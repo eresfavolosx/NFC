@@ -41,6 +41,6 @@ npm run dev
 
 ## Release verification
 
-Run `npm test` and `npm run build`. This project builds `dist/`. The portfolio repository maintains its own `subdomains/nfc` snapshot. Check the target and compare entry files and service workers before publishing either version.
+Run `npm test` and `npm run build` for the root site. For the portfolio snapshot at `subdomains/nfc/`, use `npm run build -- --base=./`. Copy the complete `dist/` together, including the generated `sw.js` with its versioned asset list. Each installation maintains its own offline cache. Offline reload requires a successful first installation. Sign-in and external links still require a connection.
 
 On a test device, use a disposable tag. Confirm a write, read the same URL back, deny permission and retry. Reload offline after the first successful visit and check that the app recovers when connectivity returns. Verify the Swift package versions in Xcode before distribution.

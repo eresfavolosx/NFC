@@ -537,7 +537,7 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   // ── PWA: Register Service Worker ──
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {
         // Service worker registration is optional
       });
     });

@@ -98,10 +98,15 @@ function loadData() {
   return base;
 }
 
-function saveData(dataToSave) {
+function flushPendingSave() {
+  if (!pendingSave) return;
+  clearTimeout(debounceTimer);
+  debounceTimer = null;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    pendingSave = false;
   } catch (e) {
+    // Keep the change pending so a later lifecycle event can retry.
     console.error('Failed to save store data:', e);
   }
 }
@@ -109,6 +114,7 @@ function saveData(dataToSave) {
 let data = loadData();
 const listeners = new Set();
 let debounceTimer;
+let pendingSave = false;
 const DEBOUNCE_DELAY = 500;
 
 let authReady = false;
@@ -117,20 +123,19 @@ const authReadyPromise = new Promise((resolve) => {
   resolveAuthReady = resolve;
 });
 
-function saveDataDebounced(dataToSave) {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => {
-    saveData(dataToSave);
-    debounceTimer = null;
-  }, DEBOUNCE_DELAY);
+function saveDataDebounced() {
+  pendingSave = true;
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(flushPendingSave, DEBOUNCE_DELAY);
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('beforeunload', () => {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-    }
-    saveData(data);
+  window.addEventListener('pagehide', flushPendingSave);
+  window.addEventListener('beforeunload', flushPendingSave);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendingSave();
   });
 }
 
@@ -145,7 +150,7 @@ export const store = {
 
   _notify() {
     this._cache = {};
-    saveDataDebounced(data);
+    saveDataDebounced();
     listeners.forEach(fn => fn(data));
   },
 
