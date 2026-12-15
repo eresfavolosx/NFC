@@ -44,3 +44,11 @@ npm run dev
 Run `npm test` and `npm run build` for the root site. For the portfolio snapshot at `subdomains/nfc/`, use `npm run build -- --base=./`. Copy the complete `dist/` together, including the generated `sw.js` with its versioned asset list. Each installation maintains its own offline cache. Offline reload requires a successful first installation. Sign-in and external links still require a connection.
 
 On a test device, use a disposable tag. Confirm a write, read the same URL back, deny permission and retry. Reload offline after the first successful visit and check that the app recovers when connectivity returns. Verify the Swift package versions in Xcode before distribution.
+
+## Browser storage and recovery
+
+Links, tags and local edits belong to the current browser and site. Signing in on a second device does not copy this local data. Keep one editing tab open at a time.
+
+- A storage warning means that changes are still pending. Keep the tab open, check browser permissions and free space, then use **Retry save**. Avoid clearing site data.
+- If a different saved version is detected, copy your unsaved edits privately and review the newer version before reapplying them. This check happens immediately before a write. Browser storage has no atomic compare-and-swap, so simultaneous writes can still race.
+- An unreadable record stays in place. Use a trusted local recovery process before resetting anything. Keep the browser record private because it can contain sensitive account settings.

@@ -5,6 +5,7 @@
 import './css/global.css';
 import './css/components.css';
 import './css/pages.css';
+import { installSaveNotice } from './components/save-notice.js';
 
 import { store } from './store.js';
 import { registerRoute, startRouter, navigate, getCurrentRoute } from './router.js';
@@ -532,6 +533,7 @@ export async function bootApp() {
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  installSaveNotice(store, document);
   bootApp();
 
   // ── PWA: Register Service Worker ──

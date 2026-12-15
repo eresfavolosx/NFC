@@ -64,12 +64,32 @@ function sanitizeCsvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+// Retain the exact version read by this tab. Never replace another tab's
+// different snapshot, or a record we could not decode, with default data.
+let lastRead = null;
+let storageIssue = null;
+const saveListeners = new Set();
+
+function reportSave(issue) {
+  if (storageIssue === issue) return;
+  storageIssue = issue;
+  saveListeners.forEach(fn => fn(issue));
+}
+
 function loadData() {
   const base = structuredClone(defaultData);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
+    lastRead = raw;
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+          ['links', 'tags', 'analytics', 'activity', 'clients']
+            .some(key => key in parsed && !Array.isArray(parsed[key])) ||
+          ['settings', 'subscription'].some(key => key in parsed &&
+            (!parsed[key] || typeof parsed[key] !== 'object' || Array.isArray(parsed[key])))) {
+        throw new Error('Invalid stored record');
+      }
       const merged = {
         ...base,
         ...parsed,
@@ -93,22 +113,35 @@ function loadData() {
       return merged;
     }
   } catch (e) {
-    console.warn('Failed to load store data:', e);
+    storageIssue = lastRead === null ? 'unavailable' : 'unreadable';
   }
   return base;
 }
 
 function flushPendingSave() {
-  if (!pendingSave) return;
+  if (!pendingSave) return !storageIssue;
   clearTimeout(debounceTimer);
   debounceTimer = null;
+  if (storageIssue === 'unreadable') return false;
+
+  let next;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    pendingSave = false;
-  } catch (e) {
-    // Keep the change pending so a later lifecycle event can retry.
-    console.error('Failed to save store data:', e);
+    next = JSON.stringify(data);
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current !== lastRead && current !== next) {
+      reportSave('changed');
+      return false;
+    }
+    if (current !== next) localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    // No payload or browser error details in the UI, logs or analytics.
+    reportSave('unavailable');
+    return false;
   }
+  lastRead = next;
+  pendingSave = false;
+  reportSave(null);
+  return true;
 }
 
 let data = loadData();
@@ -131,7 +164,12 @@ function saveDataDebounced() {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushPendingSave);
-  window.addEventListener('beforeunload', flushPendingSave);
+  window.addEventListener('beforeunload', event => {
+    if (pendingSave && !flushPendingSave() && event) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  });
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
@@ -141,6 +179,14 @@ if (typeof document !== 'undefined') {
 
 export const store = {
   _cache: {},
+
+  saveNow: flushPendingSave,
+  get storageIssue() { return storageIssue; },
+  onStorageIssue(fn) {
+    saveListeners.add(fn);
+    fn(storageIssue);
+    return () => saveListeners.delete(fn);
+  },
 
   // ── Subscriptions ──
   subscribe(fn) {

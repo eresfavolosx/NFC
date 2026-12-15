@@ -4,6 +4,12 @@
 
 export const translations = {
     es: {
+        saveFailure: 'No se guardaron los cambios. Mantén esta pestaña abierta y revisa el espacio y los permisos del navegador.',
+        saveConflict: 'Hay otra versión guardada. Copia tus cambios pendientes antes de recargar esta pestaña.',
+        saveUnreadable: 'No se pudo leer la copia guardada. Se conservó el original. Revisa el almacenamiento antes de continuar.',
+        retryLocalSave: 'Reintentar',
+        localSaveOK: 'Cambios guardados en este navegador.',
+        settingsSaved: 'Ajustes guardados en este navegador.',
         // Sidebar & Nav
         dashboard: 'Inicio',
         tags: 'Tags',
@@ -113,6 +119,12 @@ export const translations = {
         plan_comparison: 'Comparación de Planes'
     },
     en: {
+        saveFailure: 'Changes are unsaved. Keep this tab open and check browser storage space and permissions.',
+        saveConflict: 'Another version was saved. Copy any pending edits before reloading this tab.',
+        saveUnreadable: 'The saved copy could not be read. The original was preserved. Check browser storage before continuing.',
+        retryLocalSave: 'Retry save',
+        localSaveOK: 'Changes saved in this browser.',
+        settingsSaved: 'Settings saved in this browser.',
         // Sidebar & Nav
         dashboard: 'Home',
         tags: 'Tags',

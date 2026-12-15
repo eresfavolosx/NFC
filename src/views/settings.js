@@ -181,7 +181,7 @@ function initSettingsEvents() {
             theme
         });
 
-        showToast('Settings saved successfully!', 'success');
+        if (store.saveNow()) showToast(store.t('settingsSaved'), 'success');
 
         if (brandName) {
             document.title = brandName;

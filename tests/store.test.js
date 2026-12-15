@@ -42,7 +42,8 @@ describe('Store & Telemetry Engine', async () => {
 
     beforeEach(() => {
         store.reset();
-        storage.clear();
+        // The same store instance retains the last persisted version between tests.
+        for (const key of storage.keys()) if (key !== 'nfc_tag_manager') storage.delete(key);
         sessionMap.clear();
         global.localStorage.setItem.mock.resetCalls();
     });
@@ -200,6 +201,7 @@ describe('Store & Telemetry Engine', async () => {
         try {
             fire(document, 'visibilitychange');
             assert.equal(JSON.parse(storage.get('nfc_tag_manager')).links[0].title, 'Last edit');
+            const own = storage.get('nfc_tag_manager');
             storage.set('nfc_tag_manager', 'newer value from another tab');
             fire(window, 'pagehide');
             fire(window, 'beforeunload');
@@ -207,7 +209,13 @@ describe('Store & Telemetry Engine', async () => {
             assert.equal(localStorage.setItem.mock.callCount(), 1);
             store.createLink({ title: 'Another edit', url: 'https://example.org/other' });
             fire(window, 'pagehide');
+            assert.equal(storage.get('nfc_tag_manager'), 'newer value from another tab');
+            assert.equal(store.storageIssue, 'changed');
+            assert.equal(store.saveNow(), false);
+            storage.set('nfc_tag_manager', own);
+            assert.equal(store.saveNow(), true);
             assert.equal(JSON.parse(storage.get('nfc_tag_manager')).links.length, 2);
+            assert.equal(store.storageIssue, null);
         } finally {
             document.visibilityState = 'visible';
         }
